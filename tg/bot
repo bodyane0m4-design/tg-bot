@@ -1,0 +1,57 @@
+summary = f"📋 Перевір свою анкету:\n\n👤 Ім'я та вік: {applications[user_id]['name_age']}\n💻 Досвід: {applications[user_id]['experience']}\n⏳ Час: {applications[user_id]['time']}\n🍀 Мотивація: {applications[user_id]['motivation']}\n📩 Username: {applications[user_id]['username']}\n\nВсе вірно?"  
+  
+keyboard = [  
+    [InlineKeyboardButton("✅ Так", callback_data='confirm_yes')],  
+    [InlineKeyboardButton("✏️ Ні", callback_data='confirm_no')]  
+]  
+await update.message.reply_text(summary, reply_markup=InlineKeyboardMarkup(keyboard))  
+return CONFIRM
+
+async def handle_confirmation(update: Update, context: ContextTypes.DEFAULT_TYPE):
+query = update.callback_query
+user_id = query.from_user.id
+
+if query.data == 'confirm_yes':  
+    application_text = f"🆕 Нова заявка до Green Flow Teеm!\n\n👤 Ім'я та вік: {applications[user_id]['name_age']}\n💻 Досвід: {applications[user_id]['experience']}\n⏳ Час: {applications[user_id]['time']}\n🍀 Мотивація: {applications[user_id]['motivation']}\n📩 Username: {applications[user_id]['username']}\n🆔 ID: {user_id}"  
+      
+    try:  
+        await context.bot.send_message(chat_id=ADMIN_CHAT_ID, text=application_text)  
+        await query.edit_message_text("✅ Твоя заявка успішно відправлена!\n\nМи — нова команда, тому шанс бути серед перших дуже великий 🍀\nОчікуй на швидкий зворотний зв'язок і готуйся до старту прибуткового шляху! 💸")  
+    except:  
+        await query.edit_message_text("❌ Помилка відправки заявки. Спробуй пізніше.")  
+else:  
+    await query.edit_message_text("Ок, почнемо спочатку. 🍀 Подати заявку?")  
+  
+applications.pop(user_id, None)  
+return ConversationHandler.END
+
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+applications.pop(update.message.from_user.id, None)
+await update.message.reply_text("Заявку скасовано. Щоб розпочати знову, натисни /start")
+return ConversationHandler.END
+
+def main():
+application = Application.builder().token("YOUR_BOT_TOKEN").build()
+
+conv_handler = ConversationHandler(  
+    entry_points=[CallbackQueryHandler(start_application, pattern='^apply$')],  
+    states={  
+        NAME_AGE: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_name_age)],  
+        EXPERIENCE: [  
+            CallbackQueryHandler(handle_experience, pattern='^exp_'),  
+            MessageHandler(filters.TEXT & ~filters.COMMAND, handle_experience_text)  
+        ],  
+        TIME: [CallbackQueryHandler(handle_time, pattern='^time_')],  
+        MOTIVATION: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_motivation)],  
+        USERNAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_username)],  
+        CONFIRM: [CallbackQueryHandler(handle_confirmation, pattern='^confirm_')]  
+    },  
+    fallbacks=[CommandHandler('cancel', cancel)]  
+)  
+  
+application.add_handler(CommandHandler("start", start))  
+application.add_handler(conv_handler)  
+application.run_polling()
+
+if name == 'main':
+main()
